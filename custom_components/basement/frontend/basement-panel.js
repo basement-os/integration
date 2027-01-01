@@ -45,7 +45,7 @@ const EN = {
 
 const STYLE = `
 :host{display:flex;flex-direction:column;height:100%;background:var(--primary-background-color);color:var(--primary-text-color);font-family:var(--ha-font-family-body,Roboto,sans-serif);font-size:14px;line-height:1.5}
-*{box-sizing:border-box}
+*{box-sizing:border-box}a{color:var(--primary-color)}a.btn.main{color:var(--text-primary-color,#fff)}
 header{display:flex;align-items:center;gap:4px;min-height:var(--header-height,56px);padding:0 12px;background:var(--app-header-background-color,var(--primary-color));color:var(--app-header-text-color,#fff);flex:none}
 header h1{font-size:20px;font-weight:400;margin:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 nav{display:flex;overflow-x:auto;margin-left:auto}
@@ -97,7 +97,7 @@ function h(tag, props = {}, ...children) {
     else if (key in element && typeof value !== "string") element[key] = value;
     else element.setAttribute(key, value === true ? "" : value);
   }
-  element.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
+  element.append(...children.flat(Infinity).filter((child) => child !== null && child !== undefined && child !== false));
   return element;
 }
 
@@ -539,7 +539,7 @@ class BasementPanel extends HTMLElement {
           this.toast(this.t("Restart the app to apply the changes."));
         }) }, [["none", this.t("No GPU")], ["auto", this.t("Automatic")], ...gpus.map((gpu) => [gpu.id, gpu.name])].map(([id, name]) =>
           h("option", { value: id, selected: app.gpu === id }, name))))),
-    ].flat().filter(Boolean);
+    ].flat(Infinity).filter(Boolean);
   }
 
   _webui(app) {
