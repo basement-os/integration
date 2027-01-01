@@ -15,6 +15,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .client import BasementAuthError, BasementClient, BasementError
 from .const import DOMAIN, SCAN_INTERVAL
+from .provide import CONF_PROVIDED, Provider, is_provided
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,6 +43,7 @@ class BasementCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._ha_token = token
         self._sent: dict[str, Any] | None = None
         self._discovered: dict[str, dict[str, Any]] = {}
+        self._provider = Provider(hass, entry)
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -82,6 +84,11 @@ class BasementCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if (known := self._discovered.get(uuid)) and known["config"] == message["config"]:
                 continue
             self._discovered[uuid] = message
+            if is_provided(message):
+                self.config_entry.async_create_background_task(
+                    self.hass, self._async_provide(uuid, message), f"{DOMAIN} {message['service']}"
+                )
+                continue
             discovery_flow.async_create_flow(
                 self.hass,
                 message["service"],
@@ -96,12 +103,23 @@ class BasementCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
         # Remove what belonged to an app that is no longer installed. A stopped app keeps its entry.
         installed = {app["slug"] for app in state["apps"]}
+        if any(key.split("/")[0] not in installed for key in self.config_entry.data.get(CONF_PROVIDED, {})):
+            self.hass.async_create_task(self._provider.async_remove(installed))
         for uuid, message in list(self._discovered.items()):
             if uuid not in current and message["app"] not in installed:
                 del self._discovered[uuid]
                 for entry in self.hass.config_entries.async_entries(message["service"]):
                     if entry.source == SOURCE_HASSIO and entry.unique_id == uuid:
                         self.hass.async_create_task(self.hass.config_entries.async_remove(entry.entry_id))
+
+    async def _async_provide(self, uuid: str, message: dict[str, Any]) -> None:
+        done = False
+        try:
+            done = await self._provider.async_apply(message)
+        except Exception:
+            _LOGGER.exception("Could not set up %s of %s", message["service"], message["name"])
+        if not done and self._discovered.get(uuid) is message:
+            del self._discovered[uuid]  # the next refresh tries again
 
     async def async_listen(self) -> None:
         """Refresh as soon as the agent reports a change."""

@@ -1,10 +1,15 @@
 """Fixtures: a fake agent on a real port."""
 
 import json
+import sys
+from unittest.mock import MagicMock
 
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 import pytest
+
+for name in ("pymicro_vad", "pyspeex_noise"):
+    sys.modules.setdefault(name, MagicMock())
 
 CODE = "AAAABBBB"
 APP = {

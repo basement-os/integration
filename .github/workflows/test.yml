@@ -17,7 +17,7 @@ jobs:
           python-version: "3.14"
       - run: pip install pytest-homeassistant-custom-component playwright ruff
       - run: playwright install --with-deps chromium
-      - run: pip install "$(python -c 'import json, pathlib, homeassistant.components.frontend as f; print(json.loads((pathlib.Path(f.__file__).parent / "manifest.json").read_text())["requirements"][0])')"
+      - run: python tests/requirements.py > requirements.txt && pip install -r requirements.txt
       - run: ruff check .
       - run: pytest
   hassfest:
