@@ -66,6 +66,21 @@ async def test_gpu_of_an_app(hass, agent):
         await hass.services.async_call("select", "select_option", {"entity_id": entity, "option": "none"}, blocking=True)
 
 
+async def test_move_to_another_host(hass, agent):
+    """A backup on a new host keeps all entities and devices."""
+    entry = await setup(hass, agent)
+    entities, devices = er.async_get(hass), dr.async_get(hass)
+    before = {e.entity_id for e in er.async_entries_for_config_entry(entities, entry.entry_id)}
+    known = {d.id for d in dr.async_entries_for_config_entry(devices, entry.entry_id)}
+    agent.state["id"] = "new"
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    after = er.async_entries_for_config_entry(entities, entry.entry_id)
+    assert entry.unique_id == "new" and {e.entity_id for e in after} == before
+    assert all(e.unique_id.startswith("new_") for e in after)
+    assert {d.id for d in dr.async_entries_for_config_entry(devices, entry.entry_id)} == known
+
+
 async def test_ssh_keys(hass, agent):
     """The host keeps the keys."""
     entry = await setup(hass, agent)
