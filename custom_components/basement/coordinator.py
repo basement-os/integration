@@ -16,6 +16,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .client import BasementAuthError, BasementClient, BasementError
 from .const import DOMAIN, SCAN_INTERVAL
 from .provide import CONF_PROVIDED, Provider, is_provided
+from .upgrade import async_upgrade
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,6 +45,7 @@ class BasementCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._sent: dict[str, Any] | None = None
         self._discovered: dict[str, dict[str, Any]] = {}
         self._provider = Provider(hass, entry)
+        self._offered: str | None = None
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -55,6 +57,11 @@ class BasementCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._sent = None  # the agent may have been replaced
             raise UpdateFailed(f"The Basement host does not answer: {err}") from err
         self._async_handle_discovery(state)
+        if (offered := state.get("integration")) != self._offered:
+            self._offered = offered
+            self.config_entry.async_create_background_task(
+                self.hass, async_upgrade(self.hass, self.client, offered), f"{DOMAIN} upgrade"
+            )
         return state
 
     async def _async_send_connection(self) -> None:

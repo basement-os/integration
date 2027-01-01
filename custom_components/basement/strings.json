@@ -102,5 +102,18 @@
         "name": "System update"
       }
     }
+  },
+  "issues": {
+    "restart_required": {
+      "title": "Restart Home Assistant to finish the update",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Restart Home Assistant to finish the update",
+            "description": "The host brought version {version} of the integration Basement OS. It takes effect after a restart of Home Assistant. Do you want to restart now?"
+          }
+        }
+      }
+    }
   }
 }

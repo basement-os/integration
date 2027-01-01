@@ -102,5 +102,18 @@
         "name": "Systemupdate"
       }
     }
+  },
+  "issues": {
+    "restart_required": {
+      "title": "Home Assistant neu starten, um das Update abzuschließen",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Home Assistant neu starten, um das Update abzuschließen",
+            "description": "Der Host hat Version {version} der Integration Basement OS mitgebracht. Sie gilt nach einem Neustart von Home Assistant. Möchtest du jetzt neu starten?"
+          }
+        }
+      }
+    }
   }
 }
