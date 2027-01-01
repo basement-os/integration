@@ -12,6 +12,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.basement import async_remove_config_entry_device
 from custom_components.basement.const import DOMAIN
 
+from .conftest import APP
+
 
 async def setup(hass, agent):
     """Set up the host."""
@@ -56,6 +58,7 @@ async def test_gpu_of_an_app(hass, agent):
     await hass.async_block_till_done()
     assert hass.states.get(entity).state == "RTX"
 
+    agent.state["apps"].append({**APP, "slug": "local_plain", "name": "Plain", "gpu": "none", "gpu_requested": False})
     agent.state["apps"][0]["slug"] = "local_other"
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()

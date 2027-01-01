@@ -19,12 +19,15 @@ from .entity import BasementEntity
 async def async_setup_entry(
     hass: HomeAssistant, entry: BasementConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    """Create one entity per app and remove those of uninstalled apps."""
+    """Create one entity per app that asks for a GPU and remove the others."""
     coordinator, known = entry.runtime_data, set()
 
     @callback
     def update() -> None:
-        current = {app["slug"] for app in coordinator.data["apps"]} if coordinator.data["gpus"] else set()
+        # An older agent does not say which apps ask for a GPU.
+        current = {app["slug"] for app in coordinator.data["apps"] if app.get("gpu_requested", True)}
+        if not coordinator.data["gpus"]:
+            current = set()
         async_add_entities(GpuSelect(coordinator, slug) for slug in sorted(current - known))
         registry, prefix = er.async_get(hass), f"{coordinator.data['id']}_gpu_of_"
         for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
