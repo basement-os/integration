@@ -33,20 +33,50 @@
   },
   "entity": {
     "sensor": {
-      "cpu": {
-        "name": "CPU-Auslastung"
+      "load": {
+        "name": "Auslastung"
+      },
+      "system_load": {
+        "name": "Systemlast (1 Minute)"
       },
       "memory": {
         "name": "Speicherauslastung"
       },
+      "memory_used": {
+        "name": "Belegter Speicher"
+      },
+      "disk": {
+        "name": "Belegung des Datenträgers"
+      },
       "disk_free": {
         "name": "Freier Speicherplatz"
       },
-      "gpu_load": {
-        "name": "Auslastung"
+      "network_received": {
+        "name": "Netzwerk empfangen"
       },
-      "gpu_memory": {
-        "name": "Belegter Speicher"
+      "network_sent": {
+        "name": "Netzwerk gesendet"
+      },
+      "started": {
+        "name": "Letzter Start"
+      },
+      "read": {
+        "name": "Leserate"
+      },
+      "written": {
+        "name": "Schreibrate"
+      },
+      "size": {
+        "name": "Kapazität"
+      },
+      "fan": {
+        "name": "Lüfter"
+      },
+      "encoder": {
+        "name": "Video-Encoder"
+      },
+      "decoder": {
+        "name": "Video-Decoder"
       },
       "app_state": {
         "name": "Zustand",

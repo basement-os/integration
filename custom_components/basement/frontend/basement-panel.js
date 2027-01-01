@@ -19,6 +19,8 @@ const DE = {
   "Delete": "Löschen", "No backups yet. Create one on the page of an app.": "Noch keine Backups. Auf der Seite einer App lässt sich eines anlegen.",
   "Restore {0}? This replaces the current data of the app.": "{0} wiederherstellen? Das ersetzt die aktuellen Daten der App.",
   "Delete {0}?": "{0} löschen?", "Host": "Host", "Version": "Version", "Address": "Adresse", "Processor": "Prozessor", "Memory": "Arbeitsspeicher",
+  "Temperature": "Temperatur", "Power": "Leistung", "Fan": "Lüfter", "Drives": "Laufwerke", "Network": "Netzwerk",
+  "{0} received, {1} sent": "{0} empfangen, {1} gesendet", "{0} read, {1} written": "{0} gelesen, {1} geschrieben",
   "Free disk space": "Freier Speicherplatz", "Uptime": "Laufzeit", "Graphics processors": "Grafikprozessoren",
   "No supported GPU found.": "Keine unterstützte GPU gefunden.", "Home Assistant OS": "Home Assistant OS", "CPU cores": "CPU-Kerne",
   "Memory in MiB": "Arbeitsspeicher in MiB", "USB devices": "USB-Geräte", "Pass on radio sticks and Bluetooth automatically": "Funksticks und Bluetooth automatisch durchreichen",
@@ -405,7 +407,14 @@ class BasementPanel extends HTMLElement {
     const { host, gpus, status } = this._state;
     const number = (value, digits = 0) => (value ?? 0).toLocaleString(this._hass.language, { maximumFractionDigits: digits });
     const gib = (bytes) => `${number(bytes / 2 ** 30, 1)} GiB`;
-    const rows = (items) => h("table", {}, items.map(([name, value]) => h("tr", {}, h("th", {}, name), h("td", {}, value))));
+    const rate = (bytes) => `${number((bytes ?? 0) / 1e6, 1)} MB/s`;
+    // Values that the hardware does not report are left out.
+    const measured = (data) => [
+      data.temperature != null && [this.t("Temperature"), `${number(data.temperature)} °C`],
+      data.power != null && [this.t("Power"), `${number(data.power)} W`],
+      data.fan != null && [this.t("Fan"), `${number(data.fan)} %`],
+    ];
+    const rows = (items) => h("table", {}, items.filter(Boolean).map(([name, value]) => h("tr", {}, h("th", {}, name), h("td", {}, value))));
     const power = (action, question) => this.run(async () => {
       if (confirm(this.t(question))) await this.api(action, {});
     });
@@ -423,9 +432,11 @@ class BasementPanel extends HTMLElement {
       update.error && h("div", { class: "note" }, this.t(update.error)),
       h("div", { class: "card" }, h("h2", {}, this.t("Host")), rows([
         [this.t("Version"), `${host.os}, Linux ${host.kernel}`], [this.t("Address"), host.ip || "–"],
-        [this.t("Processor"), `${number(host.cpu_percent)} %, ${host.cpu_count} × CPU`],
+        [this.t("Processor"), `${host.cpu ? `${host.cpu.name}, ` : ""}${host.cpu_count} × CPU`],
+        [this.t("Load"), `${number(host.cpu_percent)} %`], ...measured(host.cpu || {}),
         [this.t("Memory"), `${gib(host.memory_used)} / ${gib(host.memory_total)}`],
         [this.t("Free disk space"), `${number(host.disk_free, 1)} / ${number(host.disk_total, 1)} GiB`],
+        host.network?.received != null && [this.t("Network"), this.t("{0} received, {1} sent", rate(host.network.received), rate(host.network.sent))],
         [this.t("Uptime"), `${number(host.uptime / 3600, 1)} h`],
       ]), h("div", { class: "row end" },
         update.installing ? h("span", {}, this.t("Installing update"))
@@ -437,8 +448,11 @@ class BasementPanel extends HTMLElement {
       h("div", { class: "card" }, h("h2", {}, this.t("Graphics processors")), gpus.length ? gpus.map((gpu) => h("div", {},
         h("h3", {}, gpu.name), gpu.usable ? rows([
           [this.t("Load"), gpu.load == null ? "–" : `${number(gpu.load)} %`],
-          [this.t("Memory"), gpu.memory_total ? `${gib(gpu.memory_used)} / ${gib(gpu.memory_total)}` : "–"],
+          [this.t("Memory"), gpu.memory_total ? `${gib(gpu.memory_used)} / ${gib(gpu.memory_total)}` : "–"], ...measured(gpu),
         ]) : h("div", { class: "note error" }, gpu.problem))) : this.t("No supported GPU found.")),
+      host.drives?.length > 0 && h("div", { class: "card" }, h("h2", {}, this.t("Drives")), host.drives.map((drive) => h("div", {},
+        h("h3", {}, `${drive.name}, ${number(drive.size / 1e9)} GB`), rows([...measured(drive),
+          drive.read != null && [this.t("Load"), this.t("{0} read, {1} written", rate(drive.read), rate(drive.written))]])))),
       this._vm && this._vmCard(status, power, offline),
       h("div", { class: "card" }, h("h2", {}, this.t("SSH access")),
         h("p", { class: "muted" }, this.t("One public key per line. An empty field closes the access."), " ",

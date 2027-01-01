@@ -12,7 +12,7 @@ For a Home Assistant that runs elsewhere, add this repository to HACS as a custo
 
 - **Panel "Basement" in the sidebar:** store, options, logs, backups, GPUs, USB devices and the virtual machine
 - **Web interfaces of apps:** open inside Home Assistant and can have their own sidebar entry
-- **Devices and entities:** every app has a switch, a state, a restart button and an update. The host and its GPUs have sensors for load, memory and temperature
+- **Devices and entities:** every app has a switch, a state, a restart button and an update. The host, its processor, drives and GPUs are devices with sensors: load, memory, temperature, power, transfer rates, fan and video encoder, as far as the hardware reports them
 - **Discovery:** Home Assistant finds services of the apps, such as Piper or Whisper
 
 Examples for automations are to stop a language model while a game runs, or to restart an app if its service fails.

@@ -33,20 +33,50 @@
   },
   "entity": {
     "sensor": {
-      "cpu": {
-        "name": "CPU usage"
+      "load": {
+        "name": "Load"
+      },
+      "system_load": {
+        "name": "System load (1 minute)"
       },
       "memory": {
         "name": "Memory usage"
       },
+      "memory_used": {
+        "name": "Memory used"
+      },
+      "disk": {
+        "name": "Disk usage"
+      },
       "disk_free": {
         "name": "Free disk space"
       },
-      "gpu_load": {
-        "name": "Load"
+      "network_received": {
+        "name": "Network received"
       },
-      "gpu_memory": {
-        "name": "Memory used"
+      "network_sent": {
+        "name": "Network sent"
+      },
+      "started": {
+        "name": "Last start"
+      },
+      "read": {
+        "name": "Read rate"
+      },
+      "written": {
+        "name": "Write rate"
+      },
+      "size": {
+        "name": "Capacity"
+      },
+      "fan": {
+        "name": "Fan"
+      },
+      "encoder": {
+        "name": "Video encoder"
+      },
+      "decoder": {
+        "name": "Video decoder"
       },
       "app_state": {
         "name": "State",

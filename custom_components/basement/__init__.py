@@ -63,6 +63,18 @@ async def async_unload_entry(hass: HomeAssistant, entry: BasementConfigEntry) ->
     return unloaded
 
 
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: BasementConfigEntry, device: dr.DeviceEntry
+) -> bool:
+    """Allow to delete hardware that is no longer in the host."""
+    state = entry.runtime_data.data
+    current = {state["id"], f"{state['id']}_cpu"}
+    current |= {f"{state['id']}_{gpu['id']}" for gpu in state["gpus"]}
+    current |= {f"{state['id']}_drive_{drive['id']}" for drive in state["host"].get("drives", [])}
+    current |= {f"{state['id']}_app_{app['slug']}" for app in state["apps"]}
+    return not any(domain == DOMAIN and identifier in current for domain, identifier in device.identifiers)
+
+
 async def async_remove_entry(hass: HomeAssistant, entry: BasementConfigEntry) -> None:
     """Withdraw the access in both directions."""
     client = BasementClient(

@@ -5,12 +5,13 @@ import json
 from unittest.mock import patch
 
 from homeassistant.config_entries import SOURCE_USER, SOURCE_ZEROCONF, ConfigEntryState
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.basement import config_flow
+from custom_components.basement import async_remove_config_entry_device, config_flow
 from custom_components.basement.const import DOMAIN
 
 SETUP = "custom_components.basement.async_setup_entry"
@@ -103,6 +104,47 @@ async def test_entities_and_panels(hass, agent):
     await hass.async_block_till_done()
     assert await hass.auth.async_get_user(user_id) is None
     assert ("POST", "/api/unpair", None) in agent.calls
+
+
+async def test_hardware(hass, agent):
+    """Processor, drives and GPUs are devices. Sensors appear with their first value."""
+    entry = await setup(hass, agent)
+    devices = dr.async_get(hass)
+    [host] = [d for d in dr.async_entries_for_config_entry(devices, entry.entry_id) if d.model == "Host"]
+    parts = {d.name: d for d in dr.async_entries_for_config_entry(devices, entry.entry_id) if d.model != "App" and d != host}
+    assert set(parts) == {"Intel Core i5", "Fast SSD", "RTX"}
+    assert all(d.via_device_id == host.id for d in parts.values())
+    assert hass.states.get("sensor.intel_core_i5_load").state == "12.0"
+    assert hass.states.get("sensor.intel_core_i5_temperature").state == "50.0"
+    assert hass.states.get("sensor.intel_core_i5_power") is None
+    assert float(hass.states.get("sensor.fast_ssd_write_rate").state) == 2
+    assert float(hass.states.get("sensor.fast_ssd_read_rate").state) == 0
+    assert hass.states.get("sensor.rtx_memory_usage").state == "50.0"
+    assert hass.states.get("sensor.rtx_power").state == "70.5"
+    assert hass.states.get("sensor.basement_os_last_start").state == "2023-11-14T22:13:20+00:00"
+    assert hass.states.get("sensor.basement_os_network_sent") is None
+
+    host_state = agent.state["host"]
+    host_state["cpu"]["power"] = 15.2
+    host_state["drives"] = [{**host_state["drives"][0], "id": "d2", "name": "New SSD"}]
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.intel_core_i5_power").state == "15.2"
+    assert hass.states.get("sensor.new_ssd_temperature").state == "40.0"
+    assert hass.states.get("sensor.fast_ssd_temperature").state == "unavailable"
+    assert await async_remove_config_entry_device(hass, entry, parts["Fast SSD"])
+    assert not await async_remove_config_entry_device(hass, entry, parts["RTX"])
+
+
+async def test_older_agent(hass, agent):
+    """Hosts without the new values keep working."""
+    for key in ("started", "load", "network", "cpu", "drives"):
+        del agent.state["host"][key]
+    for key in ("power", "fan", "encoder", "decoder"):
+        del agent.state["gpus"][0][key]
+    await setup(hass, agent)
+    assert hass.states.get("sensor.cpu_load").state == "12.0"
+    assert hass.states.get("sensor.rtx_load").state == "50"
 
 
 async def test_ingress(hass, agent, hass_client, hass_client_no_auth):

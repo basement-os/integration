@@ -29,11 +29,18 @@ class FakeAgent:
                 "hostname": "basement", "os": "Basement OS 0.1.0", "version": "0.1.0", "kernel": "6.12", "ip": "192.0.2.5",
                 "cpu_percent": 12.0, "cpu_count": 4, "memory_total": 1000, "memory_used": 250, "uptime": 1,
                 "disk_total": 100, "disk_used": 10, "disk_free": 90, "ssh_keys": 0,
+                "started": 1700000000, "load": 0.5, "network": {"received": 1000, "sent": None},
+                "cpu": {"name": "Intel Core i5", "temperature": 50.0, "power": None},
+                "drives": [{
+                    "id": "d1", "name": "Fast SSD", "device": "nvme0n1", "size": 10**12, "rotational": False,
+                    "temperature": 40.0, "read": 0, "written": 2000000,
+                }],
                 "update": {"latest": "0.2.0", "installing": False, "ready": False, "error": None},
             },
             "gpus": [{
                 "id": "nvidia0", "vendor": "nvidia", "index": 0, "name": "RTX", "usable": True, "problem": None,
                 "load": 50, "memory_used": 2**30, "memory_total": 2**31, "temperature": None,
+                "power": 70.5, "fan": 30, "encoder": None, "decoder": None,
             }],
             "apps": [dict(APP)], "jobs": {}, "errors": {}, "discovery": [],
             "status": {"phase": "ready", "text": "", "haos_url": None},
