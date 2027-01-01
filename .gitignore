@@ -1,0 +1,5 @@
+__pycache__/
+.venv/
+bootstrap.json
+.ruff_cache/
+.pytest_cache/

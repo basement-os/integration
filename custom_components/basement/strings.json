@@ -1,0 +1,76 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Connect to a Basement host",
+        "description": "Enter the address of the host. It is shown on its screen.",
+        "data": {
+          "host": "Address"
+        }
+      },
+      "confirm": {
+        "title": "Connect to this host",
+        "description": "Home Assistant runs on the Basement host {name}. Connect them to install apps with GPU support on the host."
+      },
+      "pair": {
+        "title": "Enter the pairing code",
+        "description": "The screen of {name} shows the pairing code. Before the first pairing you also find it at {url}.",
+        "data": {
+          "code": "Pairing code"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The host does not answer.",
+      "invalid_code": "The code is wrong, or there were too many attempts. Wait ten minutes and try again."
+    },
+    "abort": {
+      "already_configured": "This host is already connected.",
+      "cannot_connect": "The host does not answer.",
+      "reauth_successful": "The host is connected again."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cpu": {
+        "name": "CPU usage"
+      },
+      "memory": {
+        "name": "Memory usage"
+      },
+      "disk_free": {
+        "name": "Free disk space"
+      },
+      "gpu_load": {
+        "name": "Load"
+      },
+      "gpu_memory": {
+        "name": "Memory used"
+      },
+      "app_state": {
+        "name": "State",
+        "state": {
+          "started": "Running",
+          "stopped": "Stopped",
+          "error": "Error"
+        }
+      }
+    },
+    "switch": {
+      "running": {
+        "name": "Running"
+      }
+    },
+    "button": {
+      "reboot": {
+        "name": "Restart host"
+      }
+    },
+    "update": {
+      "host": {
+        "name": "System update"
+      }
+    }
+  }
+}

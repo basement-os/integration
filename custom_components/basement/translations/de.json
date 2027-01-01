@@ -1,0 +1,76 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Mit einem Basement-Host verbinden",
+        "description": "Gib die Adresse des Hosts ein. Sie steht auf seinem Bildschirm.",
+        "data": {
+          "host": "Adresse"
+        }
+      },
+      "confirm": {
+        "title": "Mit diesem Host verbinden",
+        "description": "Home Assistant läuft auf dem Basement-Host {name}. Verbinde beide, um Apps mit GPU-Unterstützung auf dem Host zu installieren."
+      },
+      "pair": {
+        "title": "Kopplungscode eingeben",
+        "description": "Der Bildschirm von {name} zeigt den Kopplungscode. Vor der ersten Kopplung steht er auch unter {url}.",
+        "data": {
+          "code": "Kopplungscode"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Der Host antwortet nicht.",
+      "invalid_code": "Der Code ist falsch, oder es gab zu viele Versuche. Warte zehn Minuten und versuche es erneut."
+    },
+    "abort": {
+      "already_configured": "Dieser Host ist bereits verbunden.",
+      "cannot_connect": "Der Host antwortet nicht.",
+      "reauth_successful": "Der Host ist wieder verbunden."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cpu": {
+        "name": "CPU-Auslastung"
+      },
+      "memory": {
+        "name": "Speicherauslastung"
+      },
+      "disk_free": {
+        "name": "Freier Speicherplatz"
+      },
+      "gpu_load": {
+        "name": "Auslastung"
+      },
+      "gpu_memory": {
+        "name": "Belegter Speicher"
+      },
+      "app_state": {
+        "name": "Zustand",
+        "state": {
+          "started": "Läuft",
+          "stopped": "Gestoppt",
+          "error": "Fehler"
+        }
+      }
+    },
+    "switch": {
+      "running": {
+        "name": "Läuft"
+      }
+    },
+    "button": {
+      "reboot": {
+        "name": "Host neu starten"
+      }
+    },
+    "update": {
+      "host": {
+        "name": "Systemupdate"
+      }
+    }
+  }
+}
