@@ -83,6 +83,15 @@
       },
       "decoder": {
         "name": "Video decoder"
+      },
+      "fan_speed": {
+        "name": "Fan speed"
+      },
+      "board_temperature": {
+        "name": "{label} temperature"
+      },
+      "board_fan": {
+        "name": "Fan {label}"
       }
     }
   },

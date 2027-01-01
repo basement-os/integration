@@ -149,6 +149,27 @@ async def test_hardware(hass, agent):
     assert not await async_remove_config_entry_device(hass, entry, parts["RTX"])
 
 
+async def test_mainboard(hass, agent):
+    """Temperatures and fans of the mainboard belong to the host. Connectors without a fan stay away."""
+    host = agent.state["host"]
+    host["temperatures"] = [{"id": "nct6798_temp1", "name": "SYSTIN", "temperature": 35.0},
+                            {"id": "nct6798_temp2", "name": "AUXTIN0", "temperature": None}]
+    host["fans"] = [{"id": "nct6798_fan1", "name": "1", "speed": 1180}, {"id": "nct6798_fan2", "name": "2", "speed": 0}]
+    entry = await setup(hass, agent)
+    temperature = hass.states.get("sensor.basement_os_systin_temperature")
+    assert (temperature.state, temperature.attributes["device_class"]) == ("35.0", "temperature")
+    fan = hass.states.get("sensor.basement_os_fan_1")
+    assert (fan.state, fan.attributes["unit_of_measurement"]) == ("1180", "rpm")
+    assert hass.states.get("sensor.basement_os_auxtin0_temperature") is None
+    assert hass.states.get("sensor.basement_os_fan_2") is None
+
+    # A fan that turned once stays, even if it stands still when Home Assistant starts.
+    host["fans"][0]["speed"] = 0
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.basement_os_fan_1").state == "0"
+
+
 async def test_older_agent(hass, agent):
     """Hosts without the new values keep working."""
     for key in ("started", "load", "network", "cpu", "drives"):

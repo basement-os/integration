@@ -10,7 +10,7 @@ There is nothing to install. Basement OS brings the integration and sets it up a
 
 ## Features
 
-- **Hardware:** the host, its processor, drives and GPUs are devices with sensors for load, memory, temperature, power, transfer rates, fan and video encoder, as far as the hardware reports them
+- **Hardware:** the host, its processor, drives and GPUs are devices with sensors for load, memory, temperature, power, transfer rates, fan and video encoder, as far as the hardware reports them. Temperatures and fan speeds (rpm) of the mainboard belong to the host
 - **GPU for apps:** every app has a selection "GPU for …" on the device "Basement OS": no GPU, automatic or a certain one. A running app restarts after a change
 - **Models:** language models and voices of apps such as [Models](https://github.com/basement-os/apps) become agents in Home Assistant without further steps. What you change or delete afterwards stays that way
 - **SSH access:** **Configure** on the integration page holds the public keys that may log in to the host

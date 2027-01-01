@@ -13,6 +13,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import (
     PERCENTAGE,
+    REVOLUTIONS_PER_MINUTE,
     EntityCategory,
     UnitOfDataRate,
     UnitOfInformation,
@@ -20,6 +21,7 @@ from homeassistant.const import (
     UnitOfTemperature,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
@@ -67,10 +69,11 @@ def _rate(key: str, value: Callable | None = None) -> BasementSensorDescription:
     )
 
 
-def _temperature(key: str = "temperature") -> BasementSensorDescription:
+def _temperature(key: str = "temperature", **more: Any) -> BasementSensorDescription:
     return BasementSensorDescription(
         key=key, native_unit_of_measurement=UnitOfTemperature.CELSIUS, suggested_display_precision=0,
         device_class=SensorDeviceClass.TEMPERATURE, state_class=SensorStateClass.MEASUREMENT, value=_value("temperature"),
+        **more,
     )
 
 
@@ -78,6 +81,13 @@ def _power(key: str = "power") -> BasementSensorDescription:
     return BasementSensorDescription(
         key=key, native_unit_of_measurement=UnitOfPower.WATT, suggested_display_precision=0,
         device_class=SensorDeviceClass.POWER, state_class=SensorStateClass.MEASUREMENT, value=_value("power"),
+    )
+
+
+def _speed(key: str, **more: Any) -> BasementSensorDescription:
+    return BasementSensorDescription(
+        key=key, native_unit_of_measurement=REVOLUTIONS_PER_MINUTE, suggested_display_precision=0,
+        state_class=SensorStateClass.MEASUREMENT, value=_value(key), **{"translation_key": key, **more},
     )
 
 
@@ -114,9 +124,13 @@ GPU_SENSORS = (
     _temperature(),
     _power(),
     _share("fan", **DIAGNOSTIC),
+    _speed("fan_speed", **DIAGNOSTIC),
     _share("encoder", **DIAGNOSTIC),
     _share("decoder", **DIAGNOSTIC),
 )
+# Sensors of the mainboard belong to the host itself.
+BOARD_TEMPERATURE = (_temperature(translation_key="board_temperature"),)
+BOARD_FAN = (_speed("speed", translation_key="board_fan"),)
 MANUFACTURERS = {"nvidia": "NVIDIA", "amd": "AMD", "intel": "Intel"}
 
 
@@ -128,6 +142,7 @@ class Part:
     data: dict[str, Any]
     prefix: str = ""
     device: dict[str, Any] | None = None
+    label: str | None = None
 
 
 def _parts(state: dict[str, Any]) -> dict[str, Part]:
@@ -144,6 +159,9 @@ def _parts(state: dict[str, Any]) -> dict[str, Part]:
         parts[f"drive_{drive['id']}"] = Part(
             DRIVE_SENSORS, drive, f"drive_{drive['id']}_", {"name": drive["name"], "model": model}
         )
+    for key, sensors in (("temperatures", BOARD_TEMPERATURE), ("fans", BOARD_FAN)):
+        for item in host.get(key, []):
+            parts[item["id"]] = Part(sensors, item, f"{item['id']}_", label=item["name"])
     for gpu in state["gpus"]:
         device = {"name": gpu["name"], "manufacturer": MANUFACTURERS[gpu["vendor"]], "model": "GPU"}
         parts[gpu["id"]] = Part(GPU_SENSORS, gpu, f"{gpu['id']}_", device)
@@ -156,6 +174,15 @@ async def async_setup_entry(
     """Create the sensors."""
     coordinator = entry.runtime_data
     known: set[tuple[str, str]] = set()
+    registry = er.async_get(hass)
+
+    def exists(part: Part, description: BasementSensorDescription) -> bool:
+        """Mainboards report 0 for connectors without a fan. A fan counts once it has turned."""
+        value = description.value(part.data)
+        if part.sensors is not BOARD_FAN or value is None:
+            return value is not None
+        unique_id = f"{coordinator.data['id']}_{part.prefix}{description.key}"
+        return value > 0 or registry.async_get_entity_id("sensor", DOMAIN, unique_id) is not None
 
     @callback
     def update() -> None:
@@ -166,7 +193,7 @@ async def async_setup_entry(
             (name, part, description)
             for name, part in _parts(coordinator.data).items()
             for description in part.sensors
-            if (name, description.key) not in known and description.value(part.data) is not None
+            if (name, description.key) not in known and exists(part, description)
         ]
         known.update((name, description.key) for name, _, description in new)
         if new:
@@ -189,6 +216,8 @@ class HardwareSensor(BasementEntity, SensorEntity):
         self.entity_description = description
         self._name = name
         self._part: Part | None = part
+        if part.label:
+            self._attr_translation_placeholders = {"label": part.label}
         if part.device:
             self._attr_device_info = DeviceInfo(
                 identifiers={(DOMAIN, f"{self._host_id}_{name}")}, via_device_id=coordinator.host_device_id, **part.device

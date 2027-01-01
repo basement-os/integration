@@ -83,6 +83,15 @@
       },
       "decoder": {
         "name": "Video-Decoder"
+      },
+      "fan_speed": {
+        "name": "Lüfterdrehzahl"
+      },
+      "board_temperature": {
+        "name": "Temperatur {label}"
+      },
+      "board_fan": {
+        "name": "Lüfter {label}"
       }
     }
   },
