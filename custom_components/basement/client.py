@@ -1,56 +1,48 @@
-"""HTTP client for the Basement agent."""
+"""Client for the functions that Basement OS adds to the Supervisor API."""
 
+import os
 from typing import Any
 
 import aiohttp
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 
 class BasementError(Exception):
-    """The agent refused a request or cannot be reached."""
+    """The host refused a request or cannot be reached."""
 
 
-class BasementConnectionError(BasementError):
-    """The agent cannot be reached."""
-
-
-class BasementAuthError(BasementError):
-    """The agent does not accept the token or pairing code."""
+class NotBasementError(BasementError):
+    """Home Assistant does not run on Basement OS."""
 
 
 class BasementClient:
-    """Talks to one agent."""
+    """Talks to the host that runs this Home Assistant."""
 
-    def __init__(self, session: aiohttp.ClientSession, host: str, port: int, token: str | None = None) -> None:
-        """Initialize the client."""
-        self.session = session
-        self.host = host
-        self.port = port
-        self.token = token
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Take the access from the environment, like the integration of the Supervisor does."""
+        self.session = async_get_clientsession(hass)
+        self.host = os.environ.get("SUPERVISOR")
+        self.headers = {"Authorization": f"Bearer {os.environ.get('SUPERVISOR_TOKEN', '')}"}
 
     @property
     def url(self) -> str:
         """Return the base address."""
-        host = f"[{self.host}]" if ":" in self.host else self.host
-        return f"http://{host}:{self.port}"
+        if not self.host:
+            raise NotBasementError("Home Assistant does not run on Basement OS")
+        return f"http://{self.host}/basement"
 
-    @property
-    def headers(self) -> dict[str, str]:
-        """Return the headers that authenticate a request."""
-        return {"X-Basement-Authorization": f"Bearer {self.token}"} if self.token else {}
-
-    async def request(self, method: str, path: str, data: dict | None = None, timeout: float = 30) -> Any:  # noqa: ASYNC109
-        """Send a request and return the decoded answer."""
+    async def request(self, method: str, path: str, data: dict | None = None) -> Any:
+        """Send a request and return the content of the answer."""
         try:
             async with self.session.request(
-                method, self.url + path, json=data, headers=self.headers, timeout=aiohttp.ClientTimeout(total=timeout)
+                method, self.url + path, json=data, headers=self.headers, timeout=aiohttp.ClientTimeout(total=30)
             ) as response:
-                if response.content_type != "application/json":
-                    raise BasementConnectionError("This is not a Basement agent")
+                if response.status == 404 and path == "/state":  # the original Supervisor
+                    raise NotBasementError("Home Assistant does not run on Basement OS")
                 result = await response.json()
-                if response.status in (401, 403, 429):
-                    raise BasementAuthError(result.get("error", "unauthorized"))
-                if response.status >= 400:
-                    raise BasementError(result.get("error", f"HTTP {response.status}"))
-                return result
+                if result.get("result") != "ok":
+                    raise BasementError(result.get("message") or f"HTTP {response.status}")
+                return result["data"]
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
-            raise BasementConnectionError(str(err) or type(err).__name__) from err
+            raise BasementError(str(err) or type(err).__name__) from err

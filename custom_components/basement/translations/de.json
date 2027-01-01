@@ -1,37 +1,43 @@
 {
   "config": {
-    "flow_title": "{name}",
     "step": {
       "user": {
-        "title": "Mit einem Basement-Host verbinden",
-        "description": "Gib die Adresse des Hosts ein. Sie steht auf seinem Bildschirm.",
+        "title": "Basement OS"
+      }
+    },
+    "abort": {
+      "already_configured": "Dieser Host ist bereits eingerichtet.",
+      "cannot_connect": "Der Host antwortet nicht.",
+      "not_basement": "Dieses Home Assistant läuft nicht auf Basement OS."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "SSH-Zugang",
+        "description": "Öffentliche Schlüssel, die sich am Host als root anmelden dürfen. Ein leeres Feld schaltet SSH ab.",
         "data": {
-          "host": "Adresse"
-        }
-      },
-      "confirm": {
-        "title": "Mit diesem Host verbinden",
-        "description": "Home Assistant läuft auf dem Basement-Host {name}. Verbinde beide, um Apps mit GPU-Unterstützung auf dem Host zu installieren."
-      },
-      "pair": {
-        "title": "Kopplungscode eingeben",
-        "description": "Der Bildschirm von {name} zeigt den Kopplungscode. Vor der ersten Kopplung steht er auch unter {url}.",
-        "data": {
-          "code": "Kopplungscode"
+          "ssh_keys": "Öffentliche Schlüssel, einer pro Zeile"
         }
       }
     },
     "error": {
-      "cannot_connect": "Der Host antwortet nicht.",
-      "invalid_code": "Der Code ist falsch, oder es gab zu viele Versuche. Warte zehn Minuten und versuche es erneut."
+      "refused": "Der Host lehnt die Schlüssel ab: {error}"
     },
     "abort": {
-      "already_configured": "Dieser Host ist bereits verbunden.",
-      "cannot_connect": "Der Host antwortet nicht.",
-      "reauth_successful": "Der Host ist wieder verbunden."
+      "cannot_connect": "Der Host antwortet nicht."
     }
   },
   "entity": {
+    "select": {
+      "gpu": {
+        "name": "GPU für {app}",
+        "state": {
+          "none": "Keine GPU",
+          "auto": "Automatisch"
+        }
+      }
+    },
     "sensor": {
       "load": {
         "name": "Auslastung"
@@ -77,43 +83,12 @@
       },
       "decoder": {
         "name": "Video-Decoder"
-      },
-      "app_state": {
-        "name": "Zustand",
-        "state": {
-          "started": "Läuft",
-          "stopped": "Gestoppt",
-          "error": "Fehler"
-        }
-      }
-    },
-    "switch": {
-      "running": {
-        "name": "Läuft"
-      }
-    },
-    "button": {
-      "reboot": {
-        "name": "Host neu starten"
-      }
-    },
-    "update": {
-      "host": {
-        "name": "Systemupdate"
       }
     }
   },
-  "issues": {
-    "restart_required": {
-      "title": "Home Assistant neu starten, um das Update abzuschließen",
-      "fix_flow": {
-        "step": {
-          "confirm": {
-            "title": "Home Assistant neu starten, um das Update abzuschließen",
-            "description": "Der Host hat Version {version} der Integration Basement OS mitgebracht. Sie gilt nach einem Neustart von Home Assistant. Möchtest du jetzt neu starten?"
-          }
-        }
-      }
+  "exceptions": {
+    "refused": {
+      "message": "Der Host lehnt die Änderung ab: {error}"
     }
   }
 }

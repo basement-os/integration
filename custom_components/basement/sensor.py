@@ -1,4 +1,4 @@
-"""Sensors for the host, its hardware and apps."""
+"""Sensors for the host and its hardware."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -26,7 +26,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import BasementConfigEntry, BasementCoordinator
-from .entity import BasementAppEntity, BasementEntity, async_track_apps
+from .entity import BasementEntity
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -174,7 +174,6 @@ async def async_setup_entry(
 
     update()
     entry.async_on_unload(coordinator.async_add_listener(update))
-    async_track_apps(entry, async_add_entities, lambda c, slug: [AppStateSensor(c, slug, "state")])
 
 
 class HardwareSensor(BasementEntity, SensorEntity):
@@ -209,22 +208,3 @@ class HardwareSensor(BasementEntity, SensorEntity):
     def native_value(self) -> float | datetime | None:
         """Return the value."""
         return self.entity_description.value(self._part.data) if self._part else None
-
-
-class AppStateSensor(BasementAppEntity, SensorEntity):
-    """Whether an app runs, stopped or failed."""
-
-    _attr_translation_key = "app_state"
-    _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = ["started", "stopped", "error"]
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-
-    @property
-    def native_value(self) -> str | None:
-        """Return the state."""
-        return self._app.get("state")
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        """Return the reason of an error."""
-        return {"error": self._app.get("error")}

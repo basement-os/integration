@@ -1,8 +1,5 @@
-"""Pair Home Assistant with a Basement host."""
+"""Set up the integration. Basement OS does this by itself after the first start."""
 
-from collections.abc import Mapping
-import json
-from pathlib import Path
 from typing import Any
 
 try:
@@ -10,119 +7,61 @@ try:
 except ImportError:  # Home Assistant before the switch to probatio
     import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
-from homeassistant.const import CONF_CODE, CONF_HOST, CONF_PORT, CONF_TOKEN
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.core import callback
+from homeassistant.helpers.selector import TextSelector, TextSelectorConfig
 
-from .client import BasementAuthError, BasementClient, BasementError
-from .const import BOOTSTRAP_FILE, CONF_AGENT_ID, DEFAULT_PORT, DOMAIN
-
-BOOTSTRAP = Path(__file__).parent / BOOTSTRAP_FILE
-
-
-def _read_bootstrap() -> str | None:
-    """Return the one-time secret that the host left here when it installed Home Assistant OS."""
-    try:
-        return json.loads(BOOTSTRAP.read_text())["secret"]
-    except (OSError, ValueError, KeyError):
-        return None
+from .client import BasementClient, BasementError, NotBasementError
+from .const import CONF_SSH_KEYS, DOMAIN
 
 
 class BasementConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Handle the pairing."""
+    """There is nothing to ask: the host is the one that runs this Home Assistant."""
 
-    VERSION = 1
+    VERSION = 2
 
-    def __init__(self) -> None:
-        """Initialize the flow."""
-        self._host = ""
-        self._port = DEFAULT_PORT
-        self._name = "Basement OS"
-
-    def _client(self) -> BasementClient:
-        return BasementClient(async_get_clientsession(self.hass), self._host, self._port)
-
-    async def _async_identify(self) -> None:
-        identity = await self._client().request("GET", "/api/identity", timeout=10)
-        self._name = identity["name"]
-        await self.async_set_unique_id(identity["id"])
-
-    async def _async_pair(self, code: str) -> ConfigFlowResult:
-        result = await self._client().request("POST", "/api/pair", {"code": code, "name": self.hass.config.location_name})
-        data = {
-            CONF_HOST: self._host,
-            CONF_PORT: self._port,
-            CONF_TOKEN: result["token"],
-            CONF_AGENT_ID: result["id"],
-        }
-        if self.source == "reauth":
-            return self.async_update_reload_and_abort(self._get_reauth_entry(), data_updates=data)
-        return self.async_create_entry(title=self._name, data=data)
-
-    async def async_step_zeroconf(self, discovery_info: ZeroconfServiceInfo) -> ConfigFlowResult:
-        """Handle a host found in the network."""
-        self._host, self._port = discovery_info.host, discovery_info.port or DEFAULT_PORT
-        try:
-            await self._async_identify()
-        except BasementError:
-            return self.async_abort(reason="cannot_connect")
-        self._abort_if_unique_id_configured(updates={CONF_HOST: self._host, CONF_PORT: self._port})
-        self.context["title_placeholders"] = {"name": self._name}
-        if await self.hass.async_add_executor_job(_read_bootstrap):
-            return await self.async_step_confirm()
-        return await self.async_step_pair()
-
-    async def async_step_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Connect to the host this Home Assistant runs on. No code needed."""
-        if user_input is not None:
-            secret = await self.hass.async_add_executor_job(_read_bootstrap)
-            try:
-                result = await self._async_pair(secret or "")
-            except BasementAuthError:
-                # The secret belongs to another host or was used before.
-                return await self.async_step_pair()
-            except BasementError:
-                return self.async_abort(reason="cannot_connect")
-            await self.hass.async_add_executor_job(lambda: BOOTSTRAP.unlink(missing_ok=True))
-            return result
-        self._set_confirm_only()
-        return self.async_show_form(step_id="confirm", description_placeholders={"name": self._name})
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        """Return the settings of the host."""
+        return BasementOptionsFlow()
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Ask for the address."""
-        errors = {}
+        """Create the entry."""
+        try:
+            state = await BasementClient(self.hass).request("GET", "/state")
+        except NotBasementError:
+            return self.async_abort(reason="not_basement")
+        except BasementError:
+            return self.async_abort(reason="cannot_connect")
+        await self.async_set_unique_id(state["id"])
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(title="Basement OS", data={})
+
+
+class BasementOptionsFlow(OptionsFlow):
+    """Access to the host by SSH. The host stores the keys, not the config entry."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Show and change the keys."""
+        client, errors, placeholders = BasementClient(self.hass), {}, {"error": ""}
         if user_input is not None:
-            self._host = user_input[CONF_HOST].strip().removeprefix("http://").rstrip("/").removesuffix(f":{DEFAULT_PORT}")
+            keys = [line.strip() for line in user_input.get(CONF_SSH_KEYS, "").splitlines() if line.strip()]
             try:
-                await self._async_identify()
-            except BasementError:
-                errors["base"] = "cannot_connect"
+                await client.request("POST", "/ssh_keys", {"keys": keys})
+            except BasementError as err:
+                errors["base"], placeholders["error"] = "refused", str(err)
             else:
-                self._abort_if_unique_id_configured(updates={CONF_HOST: self._host})
-                return await self.async_step_pair()
-        return self.async_show_form(
-            step_id="user", data_schema=vol.Schema({vol.Required(CONF_HOST): str}), errors=errors
-        )
-
-    async def async_step_pair(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Ask for the pairing code."""
-        errors = {}
-        if user_input is not None:
+                return self.async_create_entry(data={})
+        else:
             try:
-                return await self._async_pair(user_input[CONF_CODE])
-            except BasementAuthError:
-                errors["base"] = "invalid_code"
+                keys = (await client.request("GET", "/ssh_keys"))["keys"]
             except BasementError:
-                errors["base"] = "cannot_connect"
+                return self.async_abort(reason="cannot_connect")
+        field = vol.Optional(CONF_SSH_KEYS, description={"suggested_value": "\n".join(keys)})
         return self.async_show_form(
-            step_id="pair",
-            data_schema=vol.Schema({vol.Required(CONF_CODE): str}),
+            step_id="init",
+            data_schema=vol.Schema({field: TextSelector(TextSelectorConfig(multiline=True))}),
             errors=errors,
-            description_placeholders={"name": self._name, "url": f"http://{self._host}:{self._port}"},
+            description_placeholders=placeholders,
         )
-
-    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
-        """Pair again after the host forgot this Home Assistant."""
-        self._host, self._port = entry_data[CONF_HOST], entry_data[CONF_PORT]
-        return await self.async_step_pair()

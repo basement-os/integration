@@ -11,13 +11,8 @@ import pytest
 for name in ("pymicro_vad", "pyspeex_noise"):
     sys.modules.setdefault(name, MagicMock())
 
-CODE = "AAAABBBB"
-APP = {
-    "slug": "local_demo", "name": "Demo", "description": "A demo", "repository": "local", "url": None, "stage": "stable",
-    "installed": True, "version": "1.0", "version_latest": "1.1", "update_available": True, "state": "started", "job": None,
-    "error": None, "icon": False, "gpu_recommended": False, "blocked": False, "ingress": True, "ingress_panel": True,
-    "panel_icon": "mdi:puzzle", "panel_title": "Demo", "panel_admin": True,
-}
+APP = {"slug": "local_demo", "name": "Demo", "gpu": "auto", "gpu_active": "nvidia0",
+       "gpu_recommended": True, "state": "started"}
 
 
 class FakeAgent:
@@ -26,10 +21,10 @@ class FakeAgent:
     def __init__(self) -> None:
         """Initialize the fake."""
         self.calls: list[tuple[str, str, dict | None]] = []
-        self.secrets = {CODE}
+        self.keys: list[str] = []
         self.sockets: list[web.WebSocketResponse] = []
         self.state = {
-            "id": "abc", "version": "0.2.0",
+            "id": "abc", "version": "0.4.0",
             "host": {
                 "hostname": "basement", "os": "Basement OS 0.1.0", "version": "0.1.0", "kernel": "6.12", "ip": "192.0.2.5",
                 "cpu_percent": 12.0, "cpu_count": 4, "memory_total": 1000, "memory_used": 250, "uptime": 1,
@@ -47,36 +42,35 @@ class FakeAgent:
                 "load": 50, "memory_used": 2**30, "memory_total": 2**31, "temperature": None,
                 "power": 70.5, "fan": 30, "encoder": None, "decoder": None,
             }],
-            "apps": [dict(APP)], "jobs": {}, "errors": {}, "discovery": [],
-            "status": {"phase": "ready", "text": "", "haos_url": None},
+            "apps": [dict(APP)], "discovery": [],
         }
 
     async def handle(self, request: web.Request) -> web.StreamResponse:
         """Answer a request."""
         data = json.loads(await request.read() or "null") if request.method == "POST" else None
         path = request.path
-        if path == "/api/identity":
-            return web.json_response({"id": "abc", "name": "basement", "version": "0.2.0", "paired": False})
-        if path == "/api/pair":
-            if data["code"] not in self.secrets:
-                return web.json_response({"error": "Wrong code"}, status=403)
-            return web.json_response({"token": "agent-token", "id": "abc", "name": "basement"})
-        if request.headers.get("X-Basement-Authorization") != "Bearer agent-token":
-            return web.json_response({"error": "unauthorized"}, status=401)
+        if request.headers.get("Authorization") != "Bearer token":
+            return web.json_response({"result": "error", "message": "unauthorized"}, status=401)
         self.calls.append((request.method, path, data))
-        if path == "/api/state":
-            return web.json_response(self.state)
-        if path == "/api/events":
+        result = {}
+        if path == "/basement/state":
+            result = self.state
+        elif path == "/basement/events":
             socket = web.WebSocketResponse()
             await socket.prepare(request)
             self.sockets.append(socket)
             await socket.receive()
             return socket
-        if path == "/api/apps/local_demo":
-            return web.json_response({**APP, "ingress_token": "ingress-token", "ingress_entry": ""})
-        if path.startswith("/ingress/"):
-            return web.json_response({"path": request.raw_path, "headers": dict(request.headers)})
-        return web.json_response({})
+        elif path == "/basement/ssh_keys":
+            if data and "nonsense" in data["keys"]:
+                return web.json_response({"result": "error", "message": "Not a key"}, status=400)
+            self.keys = data["keys"] if data else self.keys
+            result = {"keys": self.keys}
+        elif path == "/basement/apps/local_demo/gpu":
+            self.state["apps"][0]["gpu"] = data["gpu"]
+        else:
+            return web.json_response({"result": "error", "message": "Not found"}, status=404)
+        return web.json_response({"result": "ok", "data": result})
 
 
 @pytest.fixture(autouse=True)
@@ -90,14 +84,15 @@ def mock_bluetooth_adapters() -> None:
 
 
 @pytest.fixture
-async def agent(socket_enabled: None):
+async def agent(socket_enabled: None, monkeypatch: pytest.MonkeyPatch):
     """Run the fake agent."""
     fake = FakeAgent()
     app = web.Application()
     app.router.add_route("*", "/{path:.*}", fake.handle)
     server = TestServer(app)
     await server.start_server()
-    fake.port = server.port
+    monkeypatch.setenv("SUPERVISOR", f"127.0.0.1:{server.port}")
+    monkeypatch.setenv("SUPERVISOR_TOKEN", "token")
     yield fake
     for socket in fake.sockets:  # otherwise the server waits for them
         await socket.close()

@@ -18,12 +18,6 @@ from homeassistant.helpers import llm
 
 _LOGGER = logging.getLogger(__name__)
 CONF_PROVIDED = "provided"
-SERVICES = ("ollama", "wyoming")
-
-
-def is_provided(message: dict[str, Any]) -> bool:
-    """Return if this service is set up here instead of being offered."""
-    return message["service"] in SERVICES and isinstance(message["config"].get("models"), list)
 
 
 class Provider:

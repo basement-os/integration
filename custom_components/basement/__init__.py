@@ -1,56 +1,30 @@
-"""Basement OS: manage the host below Home Assistant OS and its apps."""
+"""Basement OS: hardware of the host and GPUs for apps.
 
-from datetime import timedelta
-import logging
+Everything else about the host and its apps is part of Home Assistant itself, because Basement OS answers like the
+Supervisor.
+"""
 
-from homeassistant.auth.const import GROUP_ID_ADMIN
-from homeassistant.const import CONF_HOST, CONF_PORT, CONF_TOKEN, Platform
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers import entity_registry as er
 
-from .client import BasementClient, BasementError
-from .const import CONF_USER_ID, DOMAIN
+from .const import DOMAIN
 from .coordinator import BasementConfigEntry, BasementCoordinator
 from .entity import host_device_info
-from .panel import async_remove_panels, async_setup_panels
-from .views import async_register_views
+from .provide import CONF_PROVIDED
 
-_LOGGER = logging.getLogger(__name__)
-PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH, Platform.UPDATE]
-TOKEN_LIFETIME = timedelta(days=3650)
-
-
-async def _async_access_token(hass: HomeAssistant, entry: BasementConfigEntry) -> str:
-    """Create the token that apps on the host use for the Home Assistant API.
-
-    It belongs to its own system user, so removing the integration also removes the access.
-    """
-    user = None
-    if user_id := entry.data.get(CONF_USER_ID):
-        user = await hass.auth.async_get_user(user_id)
-    if user is None:
-        user = await hass.auth.async_create_system_user("Basement OS", group_ids=[GROUP_ID_ADMIN])
-        hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_USER_ID: user.id})
-    for token in list(user.refresh_tokens.values()):
-        hass.auth.async_remove_refresh_token(token)
-    refresh = await hass.auth.async_create_refresh_token(user, access_token_expiration=TOKEN_LIFETIME)
-    return hass.auth.async_create_access_token(refresh)
+PLATFORMS = [Platform.SELECT, Platform.SENSOR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: BasementConfigEntry) -> bool:
     """Connect to the host."""
-    client = BasementClient(
-        async_get_clientsession(hass), entry.data[CONF_HOST], entry.data[CONF_PORT], entry.data[CONF_TOKEN]
-    )
-    coordinator = BasementCoordinator(hass, entry, client, await _async_access_token(hass, entry))
+    coordinator = BasementCoordinator(hass, entry)
     entry.runtime_data = coordinator
-    async_register_views(hass)
     await coordinator.async_config_entry_first_refresh()
-    # The devices of apps and GPUs refer to the host, so it has to exist first.
+    # The devices of GPUs and drives refer to the host, so it has to exist first.
     device = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **host_device_info(coordinator))
     coordinator.host_device_id = device.id
-    await async_setup_panels(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_create_background_task(hass, coordinator.async_listen(), f"{DOMAIN} events")
     return True
@@ -58,9 +32,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: BasementConfigEntry) -> 
 
 async def async_unload_entry(hass: HomeAssistant, entry: BasementConfigEntry) -> bool:
     """Disconnect from the host."""
-    if unloaded := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        async_remove_panels(hass)
-    return unloaded
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: BasementConfigEntry) -> bool:
+    """Clean up after version 1, which was paired with a host that ran Home Assistant in a virtual machine."""
+    if entry.version > 2:
+        return False
+    if entry.version == 1:
+        entities, devices = er.async_get(hass), dr.async_get(hass)
+        for entity in er.async_entries_for_config_entry(entities, entry.entry_id):
+            if entity.domain != "sensor" or entity.unique_id.startswith(f"{entry.unique_id}_app_"):
+                entities.async_remove(entity.entity_id)
+        for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
+            if device.model == "App":
+                devices.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+        if (user_id := entry.data.get("user_id")) and (user := await hass.auth.async_get_user(user_id)):
+            await hass.auth.async_remove_user(user)
+        data = {key: value for key, value in entry.data.items() if key == CONF_PROVIDED}
+        hass.config_entries.async_update_entry(entry, data=data, version=2)
+    return True
 
 
 async def async_remove_config_entry_device(
@@ -71,18 +62,4 @@ async def async_remove_config_entry_device(
     current = {state["id"], f"{state['id']}_cpu"}
     current |= {f"{state['id']}_{gpu['id']}" for gpu in state["gpus"]}
     current |= {f"{state['id']}_drive_{drive['id']}" for drive in state["host"].get("drives", [])}
-    current |= {f"{state['id']}_app_{app['slug']}" for app in state["apps"]}
     return not any(domain == DOMAIN and identifier in current for domain, identifier in device.identifiers)
-
-
-async def async_remove_entry(hass: HomeAssistant, entry: BasementConfigEntry) -> None:
-    """Withdraw the access in both directions."""
-    client = BasementClient(
-        async_get_clientsession(hass), entry.data[CONF_HOST], entry.data[CONF_PORT], entry.data[CONF_TOKEN]
-    )
-    try:
-        await client.request("POST", "/api/unpair", timeout=5)
-    except BasementError as err:
-        _LOGGER.warning("Could not tell the Basement host about the removal: %s", err)
-    if (user_id := entry.data.get(CONF_USER_ID)) and (user := await hass.auth.async_get_user(user_id)):
-        await hass.auth.async_remove_user(user)

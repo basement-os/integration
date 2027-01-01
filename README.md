@@ -1,31 +1,26 @@
 # Basement OS for Home Assistant
 
-Manages a [Basement OS](https://github.com/basement-os/os) host from Home Assistant: install apps with GPU support, change their settings, and update the host.
+Shows the hardware of a [Basement OS](https://github.com/basement-os/os) host in Home Assistant and assigns GPUs to apps.
+
+Basement OS answers Home Assistant like the Supervisor. Apps, backups, network storage and updates are therefore on the usual pages under **Settings**. This integration adds what the Supervisor does not know.
 
 ## Installation
 
-Basement OS installs this integration together with Home Assistant. After the first login, Home Assistant reports the host under **Settings > Devices & services**. Confirm it, no code is needed.
-
-For a Home Assistant that runs elsewhere, add this repository to HACS as a custom repository of the type "Integration", restart Home Assistant and add the integration "Basement OS". The pairing code is on the screen of the host.
+There is nothing to install. Basement OS brings the integration and sets it up after the first start. It does not work on other systems.
 
 ## Features
 
-- **Panel "Basement" in the sidebar:** store, options, logs, backups, GPUs, USB devices and the virtual machine
-- **Web interfaces of apps:** open inside Home Assistant and can have their own sidebar entry
-- **Devices and entities:** every app has a switch, a state, a restart button and an update. The host, its processor, drives and GPUs are devices with sensors: load, memory, temperature, power, transfer rates, fan and video encoder, as far as the hardware reports them
-- **Discovery:** Home Assistant finds services of the apps, such as Piper or Whisper
-
-Examples for automations are to stop a language model while a game runs, or to restart an app if its service fails.
-
-## Access
-
-Only administrators can manage the host. Apps with the required permission get access to the Home Assistant API through a separate system user. Removing the integration deletes this user.
+- **Hardware:** the host, its processor, drives and GPUs are devices with sensors for load, memory, temperature, power, transfer rates, fan and video encoder, as far as the hardware reports them
+- **GPU for apps:** every app has a selection "GPU for …" on the device "Basement OS": no GPU, automatic or a certain one. A running app restarts after a change
+- **Models:** language models and voices of apps such as [Models](https://github.com/basement-os/apps) become agents in Home Assistant without further steps. What you change or delete afterwards stays that way
+- **SSH access:** **Configure** on the integration page holds the public keys that may log in to the host
 
 ## Development
 
 ```sh
 python3.14 -m venv .venv
-.venv/bin/pip install pytest-homeassistant-custom-component home-assistant-frontend ruff
+.venv/bin/pip install pytest-homeassistant-custom-component ruff
+.venv/bin/python tests/requirements.py > requirements.txt && .venv/bin/pip install -r requirements.txt
 .venv/bin/pytest
 ```
 
