@@ -15,16 +15,16 @@ from .const import DOMAIN
 from .coordinator import BasementConfigEntry, BasementCoordinator
 
 
-def host_device_info(coordinator: BasementCoordinator) -> DeviceInfo:
+def host_device_info(coordinator: BasementCoordinator) -> dict[str, Any]:
     """Describe the host."""
-    return DeviceInfo(
-        identifiers={(DOMAIN, coordinator.data["id"])},
-        name="Basement OS",
-        manufacturer="Basement OS",
-        model="Host",
-        sw_version=coordinator.data["host"]["version"],
-        configuration_url=f"http://{coordinator.client.host}:{coordinator.client.port}",
-    )
+    return {
+        "identifiers": {(DOMAIN, coordinator.data["id"])},
+        "name": "Basement OS",
+        "manufacturer": "Basement OS",
+        "model": "Host",
+        "sw_version": coordinator.data["host"]["version"],
+        "configuration_url": f"http://{coordinator.client.host}:{coordinator.client.port}",
+    }
 
 
 class BasementEntity(CoordinatorEntity[BasementCoordinator]):
@@ -37,7 +37,7 @@ class BasementEntity(CoordinatorEntity[BasementCoordinator]):
         super().__init__(coordinator)
         self._host_id = coordinator.data["id"]
         self._attr_unique_id = f"{self._host_id}_{key}"
-        self._attr_device_info = host_device_info(coordinator)
+        self._attr_device_info = DeviceInfo(**host_device_info(coordinator))
 
     async def _async_command(self, method: str, path: str, data: dict | None = None) -> Any:
         try:
